@@ -884,3 +884,44 @@ conferida; bases `1.3.11`, `1.3.14`, `1.3.15`, `1.3.16` e `1.3.17` presentes.
 sem self-test no pipeline; pendencia "Editar obra sem lista de anos"
 continua aberta; validacao real do Cadastro 1.5.0 (WebView2/SMB/Coplan)
 continua pendente, min_version dele continua 1.4.0.
+
+## Republicacao da 1.3.17 com a mesma versao — 01/12/2026 (tarde)
+
+Pedido do usuario: *"atualizei o coplan web de novo com um erro, tem que
+disparar de novo a versao com essa correcao, mesma versao de ainda pouco"*.
+Excecao a regra de subir a versao a cada build (como na republicacao da 1.3.8
+em 30/09): continua Coplan **1.10.1**, instalador **1.3.17**.
+
+`pendentes --fetch`: so' 1 commit novo no Coplan desde a base-1.3.17 (ja' no
+`origin/main`, sem push necessario): `b988028` "Pasta da execucao encurtada
+ate caber no limite do Windows (WinError 3)" — balanceamento numa base do
+OneDrive falhava porque o caminho da pasta de execucao passava de 262
+caracteres; `pasta_da_execucao` agora encurta o rotulo e, por ultimo, cai so
+na data/hora, com erro claro se nem assim couber. 8 testes
+(`tests/diagnostico/test_pasta_base.py`) passaram.
+
+Build: `rebuild_only=coplan_web completo=true`, run `46736121502`, full,
+7min; `[versao] APP_VERSION=1.3.17` (sem mudanca, o `.iss` nao foi tocado);
+`conferir-modulos` OK; self-tests Coplan/Elexplan OK; lock 21/21.
+
+| Instalador | Coplan | Bytes | SHA-256 |
+|---|---|---|---|
+| 1.3.17 (rebuild) | 1.10.1 | 230.409.156 | `e7ca17902531399cbe976e69696f7cd8d06b865f4c17534fa7518cbf1875e69b` |
+
+O 1.3.17 anterior (`b9f1f124…`) foi substituido na rede; copia local em
+`Output/...-1.3.17-anterior-b9f1f124.exe` (pasta de trabalho local, nao
+versionada). Publicacao: backup `latest.json.bak-20261201-173219`; JSON
+trocando so' o `sha256` nos tres apps e as notas do Coplan (acrescentada a
+linha do fix de pasta longa); `check_latest_json.py` exit 0 antes e depois.
+`registrar-base.yml` (run `46741091162`): a `base-1.3.17` ja existia (mesma
+versao) e foi **substituida** pelo workflow (comportamento previsto no script,
+"ja aconteceu na 1.3.8 e na 1.3.9") — a base passa a refletir o conteudo
+republicado, nao o primeiro build desta versao.
+
+**min_version do Coplan permanece 1.10.0** (nao mudou nesta republicacao,
+mesma decisao de nao obrigar instalacao).
+
+Durante a sessao o usuario relatou (print) um erro em producao, fora do
+escopo deste build: `Insert-PlanoEts.ps1:233`, "Circuito nao encontrado:
+PPE-PE-02", no COMMIT do plano de ETs de gambiarra (alimentador ABA01F6,
+674 ETs). Nao investigado nesta sessao de build/publicacao.
