@@ -925,3 +925,43 @@ Durante a sessao o usuario relatou (print) um erro em producao, fora do
 escopo deste build: `Insert-PlanoEts.ps1:233`, "Circuito nao encontrado:
 PPE-PE-02", no COMMIT do plano de ETs de gambiarra (alimentador ABA01F6,
 674 ETs). Nao investigado nesta sessao de build/publicacao.
+
+## Segunda republicacao da 1.3.17 com a mesma versao — 01/12/2026 (noite)
+
+Pedido do usuario: *"atualizei novamente, mande a mesma versao de novo"*.
+Continua Coplan **1.10.1**, instalador **1.3.17** (terceiro conteudo sob a
+mesma etiqueta de versao nesta sessao).
+
+`pendentes --fetch`: 1 commit novo no Coplan desde a base-1.3.17 anterior
+(ja' no `origin/main`): `4724b58` "Gambiarra presa a extracao da rede; leitura
+do MDB pelo PowerShell de 32 bits" — **corrige exatamente o erro do print**
+("Circuito nao encontrado: PPE-PE-02"): o plano de gambiarra usava a ultima
+extracao de barras/trechos, de qualquer base, em vez da extracao da rede
+configurada; agora o Executar recusa plano de outra rede. Tambem corrige
+leitura do MDB em maquina so' com Access de 32 bits (Gerar CSVs, Balanceamento
+BT e Aplicar na rede falhavam sem o PowerShell da arquitetura certa).
+
+26 testes rodados: 3 novos do gambiarra passaram; 1 falha pre-existente e nao
+relacionada (`test_todo_endpoint_do_modulo_tem_chamador_no_bridge`, endpoint
+`diagnostico_ano_para_propor` do commit `7f30efb`, ja' publicado antes —
+parece falso-positivo do checker estatico, o endpoint e' chamado em
+`60-cadastro-leva1.js:697`; nao bloqueou o build.
+
+Build: `rebuild_only=coplan_web completo=true`, run `46746316899`, full, 6min;
+`[versao] APP_VERSION=1.3.17` (sem mudanca); `conferir-modulos` OK; self-tests
+Coplan/Elexplan OK; lock 21/21.
+
+| Instalador | Coplan | Bytes | SHA-256 |
+|---|---|---|---|
+| 1.3.17 (2º rebuild) | 1.10.1 | 230.409.225 | `4e33e838a6a65e7b0a312cc355b7fcfedf01d2616c285eac8e9877ed4193df0c` |
+
+O 1.3.17 anterior (`e7ca1790…`) foi substituido na rede; copia local em
+`Output/...-1.3.17-anterior-e7ca1790.exe`. Publicacao: backup
+`latest.json.bak-20261201-182354`; JSON trocando so' o `sha256` nos tres apps
+e as notas do Coplan (duas linhas novas: gambiarra e MDB 32 bits);
+`check_latest_json.py` exit 0 antes e depois. `registrar-base.yml` (run
+`46748680319`): `base-1.3.17` substituida de novo. `min_version` do Coplan
+permanece 1.10.0.
+
+**Pendencia do print resolvida nesta publicacao** (pendente confirmar no app
+instalado, nao validado em janela real nesta sessao).
