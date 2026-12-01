@@ -840,3 +840,47 @@ nao tem self-test no pipeline (so' Coplan e Elexplan tem); a pendencia
 "Editar obra sem lista de anos" continua sem investigar.
 **Pendente:** validar WebView2 real / SMB / Coplan real do Cadastro 1.5.0 em
 uso de produção, para então decidir se `min_version` sobe para 1.5.0.
+
+## Build e publicacao da 1.3.17 — Coplan 1.10.1, sem obrigatoriedade — 01/12/2026
+
+Pedido do usuario: *"coplan mexi depois dessa versao, tem que gerar de novo
+mas com 1.10.1 e sem obrigatoriedade de instalar"*. Sessao
+`2026-11-27-142948-claude-ferramentas-planejamento-build-2aa94c` (continuada).
+
+`pendentes --fetch`: so' o Coplan tinha 1 commit novo desde a base-1.3.16
+(`0b86e52`, ja' no `origin/main`, sem precisar de push). Correcao de bug: no
+app instalado o Windows recusa as juncoes criadas pelo usuario no Interplan
+(RedirectionGuard, WinError 448); Exportar CSVs e Aplicar na rede passam a
+espelhar com hardlinks em vez de juncoes; corrigido tambem o filtro do dialogo
+de "Instalacao do Interplan". 43 testes relevantes passaram.
+
+Versao escolhida pelo usuario (PATCH, nao MINOR): Coplan `334bba7` 1.10.0->
+1.10.1. Instalador `63e858c` 1.3.16->1.3.17. Build pelo GitHub,
+`rebuild_only=coplan_web completo=true`: run `46726435327`, full, 9min;
+`conferir-modulos` OK (0 perdidos); self-tests Coplan/Elexplan OK; lock 21/21;
+`[versao] APP_VERSION=1.3.17`.
+
+| Instalador | Coplan | Cadastro | Elexplan | Bytes | SHA-256 | Backup do `latest.json` |
+|---|---|---|---|---|---|---|
+| 1.3.17 | 1.10.1 | 1.5.0 | 1.7.0 | 230.398.032 | `b9f1f1249170a81ba62dd0d9ab1675d04c8da31636c0f6588142fc7549ba7f7f` | `latest.json.bak-20261201-164146` |
+
+**Espaco na rede (`WS-share-cheio`, recorrente):** a primeira copia falhou com
+"No space left on device" (quota da pasta, nao do volume — `Get-PSDrive`
+mostrava 140 GB livres no P:, mas a pasta em si estava sem espaco). Sobrou
+uma copia parcial de 66.977.792 bytes do 1.3.17, removida antes de reter-
+tentar. Autorizado pelo usuario (AskUserQuestion): apagados
+`Setup-1.3.5.exe` a `Setup-1.3.9.exe` e `Setup-1.3.9.7z` (sem origem
+explicada, ja' flagado antes), ~1,4 GB liberados. Copia refeita, SHA-256
+igual ao do GitHub.
+
+Publicacao: JSON montado do backup (Cadastro e Elexplan so' trocam url/sha256;
+Coplan troca tambem version e notes, **mas nao min_version** — ficou em
+**1.10.0** por pedido explicito do usuario, atualizacao opcional); diff campo
+a campo conferido; `check_latest_json.py` exit 0 antes e depois da releitura
+da rede. `registrar-base.yml` (run `46730368343`): `base-1.3.17` criada e
+conferida; bases `1.3.11`, `1.3.14`, `1.3.15`, `1.3.16` e `1.3.17` presentes.
+
+**Nao verificado nesta sessao:** nenhum app aberto em janela real; Cadastro
+sem self-test no pipeline; pendencia "Editar obra sem lista de anos"
+continua aberta; validacao real do Cadastro 1.5.0 (WebView2/SMB/Coplan)
+continua pendente, min_version dele continua 1.4.0.
