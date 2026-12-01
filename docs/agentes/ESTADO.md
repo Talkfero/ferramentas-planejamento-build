@@ -760,3 +760,83 @@ Cadastro sem mudanca de versao. `registrar-base.yml` (run `46046699056`):
 **Nao verificado nesta sessao:** nenhum app aberto em janela real (so' os
 self-tests do CI); pendencia "Editar obra sem lista de anos" (Coplan Web,
 relatada em 19/11) continua sem investigar, agora na 1.9.0.
+
+## Build e publicacao da 1.3.16 — Coplan 1.10.0, Cadastro 1.5.0 — 01/12/2026
+
+Pedido do usuario: *"gerar nova build e publicar"*. Sessao
+`2026-11-27-142948-claude-ferramentas-planejamento-build-2aa94c` (continuada).
+`pendentes --fetch` mostrou launcher/unificador/elexplan iguais a base-1.3.15;
+Coplan com 9 commits locais (nao enviados) e Cadastro com 2. Escolha do usuario
+(AskUserQuestion): Coplan + Cadastro entram; Elexplan fica de fora (confirmado
+explicitamente, mesmo tendo sido marcado numa resposta anterior por engano).
+
+**Achado antes do push:** o Coplan local estava 9 commits na frente de
+`origin/main` (nao enviados), o que explicava o usuario achar que "tinha commit
+novo" sem o `pendentes --fetch` ver. Enviados com autorizacao do usuario
+(AskUserQuestion). `config.json` e a compactacao em andamento de `ESTADO.md`/
+`historico/ESTADO_HISTORICO.md` do Coplan ficaram de fora do commit, por pedido
+do usuario (fora do escopo deste build).
+
+**Risco identificado e aceito pelo usuario:** os 2 commits do Cadastro sao a
+reescrita da persistencia web (`CAD-persistencia-web`: gravacao atomica de
+nota+alternativas, rascunhos locais em SQLite, backups por snapshot, reenvio
+idempotente, fila duravel com Obras, metricas p50/p95). A documentacao do
+proprio Cadastro pede validar WebView2 real, SMB e integracao com o Coplan
+real **antes de distribuir** — isso nao foi feito; so' validacao em bases
+descartaveis e Chromium headless. Avisado ao usuario (AskUserQuestion, duas
+vezes pela resposta ambigua "vamos seguir com gerar build e publicar"); ele
+confirmou explicitamente incluir o Cadastro aceitando o risco. Mitigacao
+parcial: `min_version` do Cadastro ficou em **1.4.0** (nao em 1.5.0), por
+decisao do usuario — a atualizacao fica opcional em vez de obrigatoria,
+enquanto a persistencia nova nao for validada no uso real.
+
+Versoes: Coplan `672bbe2` 1.9.0->1.10.0 (exportacao do Interplan, Atualizar
+Projeto, Diagnostico); Cadastro `2056f5a` 1.4.0->1.5.0 (persistencia), usando a
+skill `bump-versao-app` (7 pontos: `main_web.py` + 3 literais em `shell.js` +
+3 em `shell.compiled.js`, recompilado com Babel 8.0.0 e revertido depois do
+`node_modules` vendorizado, que o `npm install` tinha upgradado de 7.29.7 para
+8.0.0 sem necessidade — so' o `shell.js`/`shell.compiled.js` e o
+`frontend_compilado.json` foram commitados, pelo metodo manual de hash do
+fallback da skill, para nao arrastar o drift conhecido do Babel nos outros
+compilados). Instalador `982eb71` 1.3.15->1.3.16.
+
+**Concorrencia durante a sessao:** enquanto a publicacao estava em andamento,
+uma sessao paralela (Claude Opus 5.5, mesmo usuario) comitou e enviou direto
+no worktree principal do Coplan um commit novo
+(`84266d2`, carimbo "sem obra" cobrindo varios equipamentos, caso OTE-01C9) e
+um commit de ferramentas (`5701ec2`, ordenacao do ESTADO.md) — sem registro
+de sessao proprio percebido nesta sessao. Verificados: 21 testes Python + 6
+JS do carimbo passaram, sintaxe do bridge OK (`check-bridge-js`). Usuario
+confirmou manter o instalador em **1.10.0** (sem bump adicional) mesmo com o
+commit novo. Rebuild necessario porque o primeiro build (run `46643996872`)
+nao incluia esse commit.
+
+Build pelo GitHub, `completo=true` direto (padrao ja' conhecido desde a
+1.3.12/1.3.15: incremental com dois apps perde modulos de terceiros que so'
+outros apps declaram). Dois runs:
+
+1. Run `46643996872` (antes do commit `84266d2`): full, 9min; `conferir-modulos`
+   OK; self-tests Coplan/Elexplan OK; lock 21/21. Descartado sem publicar (o
+   Coplan mudou antes da Parte 3).
+2. Run `46652643436` (com `84266d2` incluido): full, 8min; mesmas validacoes
+   verdes; `[versao] APP_VERSION=1.3.16`.
+
+| Instalador | Coplan | Cadastro | Elexplan | Bytes | SHA-256 | Backup do `latest.json` |
+|---|---|---|---|---|---|---|
+| 1.3.16 | 1.10.0 | 1.5.0 | 1.7.0 | 230.417.512 | `08f6de3bafeb40daf5965b2efbb730a2ebb8006110ad10b41b6c906bd9e70789` | `latest.json.bak-20261201-092724` |
+
+VersionInfo da release: `1.3.16.0`. Publicacao: copia para a rede feita duas
+vezes (a primeira, do run 1, foi descartada e sobrescrita pela do run 2, sem
+nunca ter sido referenciada no `latest.json`); SHA-256 da copia final igual ao
+do GitHub; JSON montado do backup (Elexplan so' troca url/sha256; Coplan troca
+tambem version/notes/min_version; Cadastro troca version/notes, **mas nao**
+min_version, que ficou em 1.4.0 por decisao do usuario); diff campo a campo
+conferido antes de publicar; `check_latest_json.py` exit 0 antes e depois da
+releitura da rede. `registrar-base.yml` (run `46655207757`): `base-1.3.16`
+criada e conferida; bases `1.3.11`, `1.3.14`, `1.3.15` e `1.3.16` presentes.
+
+**Nao verificado nesta sessao:** nenhum app aberto em janela real; o Cadastro
+nao tem self-test no pipeline (so' Coplan e Elexplan tem); a pendencia
+"Editar obra sem lista de anos" continua sem investigar.
+**Pendente:** validar WebView2 real / SMB / Coplan real do Cadastro 1.5.0 em
+uso de produção, para então decidir se `min_version` sobe para 1.5.0.
