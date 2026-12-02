@@ -965,3 +965,47 @@ permanece 1.10.0.
 
 **Pendencia do print resolvida nesta publicacao** (pendente confirmar no app
 instalado, nao validado em janela real nesta sessao).
+
+## Build e publicacao da 1.3.18 — Coplan 1.10.2, sem obrigatoriedade — 02/12/2026
+
+Pedido do usuario: *"atualizei de nov, agora lancar 1.10.2, sem
+obrigatoriedade"*. `pendentes --fetch` nao viu nada novo no `origin/main`
+(mesmo padrao de sessoes anteriores): o Coplan tinha 9 arquivos modificados
+sem commit no worktree principal (`backend/domains/diagnostico.py`,
+`core/diagnostico/balanceamento_aplicar.py`, `balanceamento_lote.py`,
+`exportacao_interplan.py`, `painel.py`, `frontend/index.html`, dois bridges,
+`docs/agentes/DECISOES.md` + `DECISOES_INDICE.md` + `PENDENCIAS.md`) e 2
+arquivos novos (`tests/diagnostico/test_interplan_outro_build_e_amostra.py`,
+`docs/COPLAN_WEB_PERFIS_E_AUDITORIA.md` — este ultimo ja' estava sem commit em
+sessoes anteriores, fora do escopo, deixado de fora de novo).
+
+Duas mudancas no commit: (1) `COPLAN-20261202-interplan-outro-build` — a
+validacao por hash do Interplan.exe/EditorBT.dll contra o build 1859 deixava
+de funcionar como bloqueio: agora so' avisa (toast/linha na exportacao, no
+Balanceamento BT e no Aplicar na rede), decisao do usuario ("nao e' necessario
+confirmar esse hash"); (2) `COPLAN-20261202-previa-amostra` — a previa de cada
+ano do Processar anos ganha amostra de 3 alimentadores (pior/mediano/melhor
+por `severity_score`), espelhando a aba Resumo, antes de gravar. 42 testes
+relevantes passaram; sintaxe de todo o bridge conferida (`node --check`).
+
+Commit `coplanweb` `1bd88cc` (config.json e os dois arquivos fora de escopo
+ficaram de fora); versao `01d1f89` 1.10.1->1.10.2; instalador `76f2f57`
+1.3.17->1.3.18. Build `rebuild_only=coplan_web completo=true`, run
+`46874153066`, full, 8min; `[versao] APP_VERSION=1.3.18`; `conferir-modulos`
+OK; self-tests Coplan/Elexplan OK; lock 21/21.
+
+| Instalador | Coplan | Cadastro | Elexplan | Bytes | SHA-256 | Backup do `latest.json` |
+|---|---|---|---|---|---|---|
+| 1.3.18 | 1.10.2 | 1.5.0 | 1.7.0 | 230.420.165 | `e523729419b6ea235397770b2a328163de80a23ff8012e2cde465e94b44c5290` | `latest.json.bak-20261202-085942` |
+
+VersionInfo `1.3.18.0`. Publicacao: JSON montado do backup (Cadastro e
+Elexplan so' trocam url/sha256; Coplan troca tambem version/notes, **mas nao
+min_version** — permanece **1.10.0**, "sem obrigatoriedade" pedido pelo
+usuario); diff campo a campo conferido; `check_latest_json.py` exit 0 antes e
+depois da releitura da rede. `registrar-base.yml` (run `46877172491`):
+`base-1.3.18` criada e conferida; bases `1.3.11`, `1.3.14`, `1.3.15`,
+`1.3.16`, `1.3.17` e `1.3.18` presentes.
+
+Usuario avisou, ja' no fim desta publicacao, que esta mexendo no Coplan de
+novo e vai pedir para relancar a **mesma versao** (1.3.18) quando terminar —
+mesmo padrao das duas republicacoes da 1.3.17 na sessao anterior.
