@@ -1009,3 +1009,49 @@ depois da releitura da rede. `registrar-base.yml` (run `46877172491`):
 Usuario avisou, ja' no fim desta publicacao, que esta mexendo no Coplan de
 novo e vai pedir para relancar a **mesma versao** (1.3.18) quando terminar —
 mesmo padrao das duas republicacoes da 1.3.17 na sessao anterior.
+
+## Republicacao da 1.3.18 com a mesma versao — 02/12/2026
+
+Pedido do usuario (so' "ja'", apos o aviso anterior). Continua Coplan
+**1.10.2**, instalador **1.3.18**.
+
+`pendentes --fetch` nao viu nada novo (mesmo padrao): commits locais sem
+push. Tres mudancas no commit `4142df0`: (1)
+`COPLAN-20261202-processos-sem-janela` — `shared/processo_oculto.sem_janela()`
+(CREATE_NO_WINDOW+SW_HIDE) em toda chamada de processo de console (ambiente
+do Access, gambiarra, tasklist), que abria janela de PowerShell visivel no
+app instalado; teste varre o repo e reprova chamada nova sem a flag; (2)
+`COPLAN-20261202-atualizar-agora` — porte do `apply_update` do Cadastro:
+botao "Atualizar agora" baixa e instala direto (obrigatoria e opcional, antes
+so' copiava caminho), `os.startfile` para o instalador elevado (evita
+WinError 740 do `Popen`); (3)
+`COPLAN-20261202-atualizacao-com-app-aberto` — `05-update.js` consulta
+tambem a cada 10 min com o app aberto, nao so' no boot.
+
+17 testes relevantes passaram (`test_processos_sem_janela.py`,
+`test_apply_update.py`, `test_update_bloqueio_ui.js`); 1 falha pre-existente
+e nao relacionada (mesma de sessoes anteriores, endpoint `ano_para_propor`);
+bridge e requirements conferidos.
+
+Build `rebuild_only=coplan_web completo=true`, run `46878340255`, full, 7min;
+`[versao] APP_VERSION=1.3.18` (sem mudanca); `conferir-modulos` OK;
+self-tests Coplan/Elexplan OK; lock 21/21.
+
+| Instalador | Coplan | Bytes | SHA-256 |
+|---|---|---|---|
+| 1.3.18 (rebuild) | 1.10.2 | 230.405.896 | `84e25ce839d49420118a16165c676bd74b5750b235dbbfcb7a63ce189a190ecc` |
+
+O 1.3.18 anterior (`e5237294…`) foi substituido na rede; copia local em
+`Output/...-1.3.18-anterior-e5237294.exe`. Publicacao: backup
+`latest.json.bak-20261202-092606`; JSON trocando so' o `sha256` nos tres apps
+e as notas do Coplan (acrescentadas as secoes Atualizacoes e Janelas
+indesejadas); `check_latest_json.py` exit 0 antes e depois. `registrar-base.yml`
+(run `46881316304`): `base-1.3.18` substituida de novo. `min_version` do
+Coplan permanece 1.10.0.
+
+**Atencao para a proxima publicacao:** esta versao muda o mecanismo de
+auto-update (`Atualizar agora` com download+instalacao direta, consulta
+periodica com app aberto) — nenhuma das duas mudancas foi validada com o
+instalador real ainda; quando alguem atualizar por este caminho, confirmar
+que o fluxo completo (obrigatoria e opcional) funciona antes de confiar nele
+numa proxima trava de versao minima.
