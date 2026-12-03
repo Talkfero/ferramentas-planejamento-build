@@ -1055,3 +1055,76 @@ periodica com app aberto) — nenhuma das duas mudancas foi validada com o
 instalador real ainda; quando alguem atualizar por este caminho, confirmar
 que o fluxo completo (obrigatoria e opcional) funciona antes de confiar nele
 numa proxima trava de versao minima.
+
+## Instalador de atualizacao parcial por app (ownership.json + APP_UPDATE_ONLY) — 03/12/2026
+
+Pedido do usuario: builds de um app so (ex.: Coplan muda o dia inteiro)
+exigiam gerar/publicar o instalador inteiro (~230 MB) toda vez, mesmo para
+quem so usa outro app. Desenhado em plan mode (2 agentes de exploracao +
+1 de design, cobrindo `multi_apps.spec`, `Setup_turbinado.iss`,
+`build-installer.yml`, `bundle_manifest.py`, `overlay_bundle.ps1` e o
+mecanismo de update dos tres apps clientes) e implementado nesta sessao.
+Decisoes do usuario: implementar tudo de uma vez (nao faseado); piloto real
+direto no Coplan (o app que mais muda), nao num app de menor risco primeiro.
+
+**Achado central:** os tres apps clientes (coplanweb/sistemadecadastro/
+elexplan) ja tratam cada secao do `latest.json` de forma independente
+(proprio version/url/sha256) e ja tem `apply_update` completo (baixa+roda um
+.exe anunciado) — **zero mudanca necessaria nos tres repos de produto**. O
+trabalho inteiro ficou neste repo (build+publicacao).
+
+- `multi_apps.spec`: calcula `ownership.json` numa build completa
+  (`SELECTED_APPS is None`) — por `dest_name` normalizado de
+  `binaries`+`datas` de cada `Analysis`, classifica exclusivo de 1 app vs.
+  compartilhado (2+ apps, mesmo conteudo) vs. conflito (2+ apps, mesmo
+  nome, conteudo diferente — fica de fora de todo mundo). So calculavel com
+  os 5 apps juntos; build incremental reaproveita o ownership.json da
+  ultima base.
+- `scripts/gerar_update_only.py` (novo): traduz ownership.json em `.iss`
+  que o Inno consegue incluir (sem parsear JSON no pre-processador). Sempre
+  grava `.owned/<chave>.txt` por app (baseline para a proxima atualizacao
+  parcial); com `--update-only <chave>` (so quando o build foi incremental
+  com exatamente 1 app escolhido e o `deps_hash` bate com a base), gera
+  tambem o `[Files]` e uma `procedure PreencherListaNova(Lista: TStringList)`
+  (NAO array Pascal tipado — o Pascal Script do Inno recusa "is ('=')
+  expected" nesse formato, descoberto testando de verdade).
+- `Setup_turbinado.iss`: novo modo `APP_UPDATE_ONLY=<chave>`. Nao apaga
+  `_internal` (so os arquivos exclusivos do app); anti-orfao por arquivo
+  (`RemoveOrphanedAppFiles`, diff contra `.owned/<chave>.txt`); guarda de
+  instalacao completa previa roda em `CurStepChanged(ssInstall)` com
+  `Abort` — **nao** em `InitializeSetup`, porque `{app}` nao esta
+  inicializada ali ainda (erro real descoberto testando: "attempt to expand
+  'app' constant before it was initialized"). Nome de saida
+  (`FerramentasCompartilhadas-Update-<chave>-X.Y.Z.exe`) deliberadamente
+  fora do padrao `-Setup-X.Y.Z.exe`, para a poda e o `registrar-base.yml`
+  nunca confundirem os dois.
+- `.github/workflows/build-installer.yml`: gera o artefato parcial quando
+  possivel (preserva o ownership.json da base antes da limpeza, passa
+  `DEPS_HASH` ao spec, segunda chamada ao ISCC condicionada); "Package
+  release assets" agora distingue os dois `.exe` possiveis em `Output\`.
+- `docs/PUBLICAR.md`: nova secao explicando o mecanismo; Parte 3 deixa de
+  afirmar que as tres secoes do `latest.json` sempre apontam pro mesmo
+  arquivo (app que nao mudou mantem a secao intocada; app que mudou usa o
+  parcial quando disponivel).
+- `scripts/podar_instaladores_antigos.py`: reconhece tambem o padrao
+  `Update-<chave>-X.Y.Z.exe`, retencao POR CHAVE independente do pool do
+  instalador completo.
+
+**Validado nesta sessao** com bundle fake + compilacao ISCC real + instalacao
+real (`/VERYSILENT`): guarda recusa instalacao sem suite completa previa
+(exit 1, `_internal` nao criado); sobre instalacao completa existente, o
+update-only instala o arquivo novo, remove o orfao, preserva arquivo
+compartilhado e nao toca em outros apps — confirmado inspecionando o disco
+apos cada instalacao, nao so o codigo de saida. Dois bugs reais achados e
+corrigidos so por causa desse teste: aspas Pascal erradas (string usa `'`,
+nao `"`) e a ordem de `InitializeSetup` vs `{app}`.
+
+**Nao validado / proximo passo:** bundle real (~230 MB, 5 apps, nao o fake
+de teste); nenhum run do workflow real ainda (so' YAML/PowerShell
+sintaticamente conferidos); nenhuma publicacao real usou o caminho parcial.
+Primeiro uso real deve ser conferido com atencao (tamanho do artefato,
+instalacao numa maquina de teste) antes de confiar nele para decidir
+`min_version`. Riscos conhecidos, nao testados: colisao de `dest_name` com
+conteudo divergente num bundle real com os 5 apps; estabilidade do
+`ownership.json` entre duas builds completas do mesmo commit sob
+`completo=true` (build nao-deterministico).
