@@ -78,6 +78,12 @@ de download; local 20 min 32 s com o venv pronto e 44 min recriando o venv.
    versão do arquivo (`VersionInfo`) antes da Parte 3. Os `.exe` recompilados
    saem com a versão do instalador; os reaproveitados da base mantêm a do
    build que os gerou (está no `manifest.json` da release).
+   Quando o build foi incremental com **exatamente 1 app** escolhido, a
+   release também pode ter um `*-Update-<chave>-<versão>.exe` (instalador de
+   **atualização parcial**, só os arquivos exclusivos daquele app — ver
+   "Instalador de atualização parcial" abaixo). Conferir se ele existe antes
+   de decidir qual publicar: `gh release view latest --json assets --jq
+   '.assets[].name'`.
 
 O pacote do GitHub tem, a mais que o local, só DLLs de runtime do Windows do
 Python do runner (UCRT, `mfc140u`, `libcrypto`/`libssl`); texto difere só no
@@ -149,14 +155,32 @@ Nesta ordem, sem pular etapa:
 
 1. **Copiar** o instalador para
    `//fs-celpa-02/GEPLP/COPLD/10 - SOFTWARES/Ferramentas de Planejamento/`.
+   Se existir `*-Update-<chave>-<versão>.exe` para o app que mudou, copiar
+   **os dois** (o completo continua necessário para quem ainda não tem a
+   suite instalada, ou está em versão anterior ao início desta feature —
+   `scripts/podar_instaladores_antigos.py` já sabe reter os dois padrões
+   separadamente).
 2. **Conferir o SHA-256 da CÓPIA**, não o do arquivo local. O hash que vai no
    JSON é o da cópia que o usuário vai baixar.
 3. **Backup do `latest.json`** que está lá, no padrão já usado na pasta:
    `latest.json.bak-AAAAMMDD-HHMMSS`.
 4. **Publicar o JSON novo.** Uma seção por app — `coplanweb`,
    `sistemadecadastro`, `elexplan` — cada uma com `version`, `url`, `sha256`,
-   `notes` e `min_version`. As três apontam para o **mesmo** instalador, com o
-   mesmo `sha256`: o pacote é um só.
+   `notes` e `min_version`. **Nada no formato ou no código cliente exige que
+   as três apontem para o mesmo arquivo** — isso só era prática porque o
+   pacote sempre foi um só. Com o instalador de atualização parcial:
+   - App que **não mudou** nesta publicação: **não mexer na seção dele** —
+     mantém exatamente `version`/`url`/`sha256`/`notes`/`min_version` da
+     publicação anterior, mesmo que o `main` dele tenha commits novos
+     (idêntico à regra do passo 0 da Parte 1).
+   - App que **mudou** e tem `*-Update-<chave>-*.exe` disponível: aponta
+     `url`/`sha256` para esse arquivo pequeno, não para o completo.
+   - App que **mudou** mas só tem o instalador completo (build `full`, ou
+     builds antigas sem `ownership.json` na base): aponta para o completo,
+     como sempre foi.
+   Nunca é obrigatório usar o parcial — ele só existe quando o workflow
+   conseguiu gerar (ver "Instalador de atualização parcial" abaixo); na
+   dúvida, publicar com o completo é sempre válido.
 5. **Validar o JSON com as regras do próprio app, ANTES de copiar para a rede:**
 
    ```
@@ -198,6 +222,39 @@ Nesta ordem, sem pular etapa:
    nome do arquivo, só pelo `latest.json`, que sempre aponta para o atual.
    Use `--dry-run` para conferir antes, e `--manter N` para mudar quantos
    ficam.
+
+### Instalador de atualização parcial (um app só, sem o `_internal` inteiro)
+
+Desenho combinado com o usuário em 03/12/2026 para não ter que gerar/publicar
+o instalador inteiro (~230 MB) toda vez que só um app muda. Resumo técnico
+completo: commits "Instalador de atualizacao parcial por app" e "CI: gerar e
+publicar o instalador de atualizacao parcial quando possivel" neste repo.
+
+- `multi_apps.spec` calcula `ownership.json` numa build **completa**:
+  quais arquivos de `_internal` são exclusivos de cada app vs.
+  compartilhados por 2+ apps. Builds incrementais reaproveitam o
+  `ownership.json` da última `base-<versão>`.
+- `scripts/gerar_update_only.py` traduz isso em `.iss` que
+  `Setup_turbinado.iss` inclui (`APP_UPDATE_ONLY=<chave>`): o instalador
+  resultante só traz o `.exe` do app + os arquivos exclusivos dele, **sem
+  apagar `_internal`** (ao contrário do instalador completo). Remove, por
+  arquivo, o que a versão anterior tinha e a nova não tem mais
+  (`{app}\_internal\.owned\<chave>.txt`).
+- O workflow só gera esse artefato quando o build foi **incremental** (prova
+  de que os outros apps saíram byte a byte iguais à base) **e** exatamente
+  **1 app** foi escolhido no `rebuild_only`. Build `full`/`completo=true`
+  nunca gera o parcial (recompila todo mundo, perde a garantia de
+  "só este app mudou").
+- Exige que quem for atualizar **já tenha a suite completa instalada**
+  (confere `_internal\base_library.zip`); numa máquina zerada, o instalador
+  recusa com uma mensagem clara em vez de instalar pela metade.
+- Validado nesta sessão com bundle fake + compilação/instalação reais
+  (guarda bloqueia sem instalação prévia; sobre uma instalação completa,
+  instala o novo, remove o órfão, preserva o compartilhado, não toca em
+  outros apps). **Ainda não testado com o bundle real (~230 MB, 5 apps) nem
+  em produção** — primeira publicação real com isso deve ser conferida com
+  atenção (tamanho do arquivo, instalação numa máquina de teste) antes de
+  confiar nele para uma trava de `min_version`.
 
 ### Por que o validador existe
 

@@ -13,15 +13,21 @@ para o instalador publicado agora. Um arquivo orfao (de uma versao que ja
 saiu do ar) nunca e referenciado por ninguem; apagar ele nao muda o que um
 usuario atrasado recebe quando finalmente atualizar (sempre o atual).
 
-So apaga arquivos que baterem exatamente com o padrao
-`FerramentasCompartilhadas-Setup-X.Y.Z.exe`. Qualquer outro arquivo na pasta
-(.zip, .7z, nomes com sufixo como "-anterior-...", etc.) fica de fora, de
-proposito -- nao e reconhecido como instalador de versao e exige decisao
-humana (ja aconteceu de aparecer arquivo sem origem identificada na pasta).
+So apaga arquivos que baterem exatamente com um dos dois padroes
+reconhecidos: o instalador completo
+(`FerramentasCompartilhadas-Setup-X.Y.Z.exe`, um pool global, os N mais
+recentes) e o instalador de atualizacao parcial de 1 app
+(`FerramentasCompartilhadas-Update-<chave>-X.Y.Z.exe`, um pool POR CHAVE --
+os N mais recentes de cada app, independente dos outros apps e do
+instalador completo). Qualquer outro arquivo na pasta (.zip, .7z, nomes com
+sufixo como "-anterior-...", etc.) fica de fora, de proposito -- nao e
+reconhecido como instalador de versao e exige decisao humana (ja aconteceu
+de aparecer arquivo sem origem identificada na pasta).
 
 Uso:
     python scripts/podar_instaladores_antigos.py [--manter N] [--dry-run] [pasta]
-    N padrao: 3 (o publicado agora + 2 anteriores, para rollback rapido).
+    N padrao: 3 (o publicado agora + 2 anteriores, para rollback rapido;
+    aplicado tanto ao pool do completo quanto ao de cada chave de update).
     O arquivo que o latest.json aponta e sempre mantido, mesmo fora do N.
 """
 
@@ -31,20 +37,32 @@ import argparse
 import json
 import pathlib
 import re
+from collections import defaultdict
 
 REDE = pathlib.Path(
     "//fs-celpa-02/GEPLP/COPLD/10 - SOFTWARES/Ferramentas de Planejamento"
 )
 
-PADRAO = re.compile(r"^FerramentasCompartilhadas-Setup-(\d+)\.(\d+)\.(\d+)\.exe$")
+PADRAO_SETUP = re.compile(r"^FerramentasCompartilhadas-Setup-(\d+)\.(\d+)\.(\d+)\.exe$")
+PADRAO_UPDATE = re.compile(
+    r"^FerramentasCompartilhadas-Update-([A-Za-z0-9_]+)-(\d+)\.(\d+)\.(\d+)\.exe$"
+)
 
 
-def _versao(nome: str) -> tuple[int, int, int] | None:
-    m = PADRAO.match(nome)
+def _versao_setup(nome: str) -> tuple[int, int, int] | None:
+    m = PADRAO_SETUP.match(nome)
     if not m:
         return None
     a, b, c = m.groups()
     return (int(a), int(b), int(c))
+
+
+def _chave_e_versao_update(nome: str) -> tuple[str, tuple[int, int, int]] | None:
+    m = PADRAO_UPDATE.match(nome)
+    if not m:
+        return None
+    chave, a, b, c = m.groups()
+    return (chave, (int(a), int(b), int(c)))
 
 
 def _arquivos_vivos(pasta: pathlib.Path) -> set[str]:
@@ -62,23 +80,37 @@ def _arquivos_vivos(pasta: pathlib.Path) -> set[str]:
 
 
 def podar(pasta: pathlib.Path, manter: int, dry_run: bool) -> int:
-    candidatos: list[tuple[tuple[int, int, int], pathlib.Path]] = []
+    setups: list[tuple[tuple[int, int, int], pathlib.Path]] = []
+    updates_por_chave: dict[str, list[tuple[tuple[int, int, int], pathlib.Path]]] = defaultdict(list)
     for f in pasta.iterdir():
-        if f.is_file():
-            v = _versao(f.name)
-            if v is not None:
-                candidatos.append((v, f))
+        if not f.is_file():
+            continue
+        v = _versao_setup(f.name)
+        if v is not None:
+            setups.append((v, f))
+            continue
+        cv = _chave_e_versao_update(f.name)
+        if cv is not None:
+            chave, v = cv
+            updates_por_chave[chave].append((v, f))
 
-    if not candidatos:
-        print("Nenhum instalador reconhecido (padrao Setup-X.Y.Z.exe) na pasta.")
+    if not setups and not updates_por_chave:
+        print("Nenhum instalador reconhecido (padroes Setup-X.Y.Z.exe / Update-<chave>-X.Y.Z.exe) na pasta.")
         return 0
 
-    candidatos.sort(key=lambda t: t[0], reverse=True)
     vivos = _arquivos_vivos(pasta)
-    manter_nomes = {f.name for _, f in candidatos[:manter]} | vivos
+    manter_nomes: set[str] = set(vivos)
 
+    setups.sort(key=lambda t: t[0], reverse=True)
+    manter_nomes |= {f.name for _, f in setups[:manter]}
+
+    for chave, candidatos in updates_por_chave.items():
+        candidatos.sort(key=lambda t: t[0], reverse=True)
+        manter_nomes |= {f.name for _, f in candidatos[:manter]}
+
+    todos = setups + [item for lista in updates_por_chave.values() for item in lista]
     apagados: list[str] = []
-    for _v, f in candidatos:
+    for _v, f in todos:
         if f.name in manter_nomes:
             continue
         tamanho_mb = f.stat().st_size / 1_048_576

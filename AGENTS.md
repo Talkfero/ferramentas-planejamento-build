@@ -13,6 +13,10 @@ Integra repositórios de origem e produz o instalador. Leia `README.md`,
   dispará-lo tem efeito externo, não é mera validação de documentação.
 - Novo runtime/asset/import dinâmico exige avaliar recipe, layout e executável.
 - Metadados de versão dos EXEs são necessários; conferir antes de distribuir.
+- Instalador de atualização parcial (`*-Update-<chave>-X.Y.Z.exe`,
+  `APP_UPDATE_ONLY` no `.iss`, decisão de 03/12/2026): só sai de build
+  incremental com 1 app; nunca vira `base-<versão>`; exige instalação
+  completa prévia. Ver `docs/PUBLICAR.md`.
 
 ## Publicação em rede
 
