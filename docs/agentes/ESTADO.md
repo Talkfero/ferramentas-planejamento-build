@@ -1208,3 +1208,53 @@ antes e depois de publicar. `registrar-base.yml` (run `47189624069`):
 na interface instalada de verdade (so' testado em banco descartavel +
 Chromium at'e aqui); confirmar no Snowflake e nas duas notas do caso
 original quando alguem atualizar por este caminho.
+
+## Build 1.3.20 — Coplan 1.10.4 — sem publicar (03/12/2026)
+
+Pedido do usuario: "eu fiz uma atualizacao no coplan web vai precisar
+gerar novo" ("eu atualizei so' o coplan") -> interpretado como "gerar novo
+instalador" (Partes 1+2 do PUBLICAR.md; sem pedido de publicar).
+
+As mudancas do Coplan estavam em 2 commits numa branch de sessao local
+nao mergeada (`sessao/claude-ddda2d-sem-obra`, derivada de
+`sessao/claude-3cd621-interplan`), nunca enviada a `origin/main` -- o
+proprio `ESTADO.md` do coplanweb ja registrava isso como pendencia
+("merge + build novo"). Push direto (`git push origin
+sessao/...:main`) e a cadeia `checkout main && merge --ff-only && push`
+foram bloqueados pelo classificador do modo automatico ("Undermining
+Oversight"); pedi autorizacao explicita ao usuario, que confirmou, e
+repeti o merge/push passo a passo (fast-forward, sem conflito). Commits
+agora em `main`: `b81d213` (Interplan: escala padrao, log da exportacao,
+aceitar balanceamento no estudo, conexao da rede) e `641d4e8` (Carimbo
+"sem obra": ano escolhido no Resumo e Registrado fora da necessidade).
+`config.json` local do Coplan (pessoal, nao versionado por regra do
+workspace) ficou protegido via `git stash` durante a troca de branch, sem
+perda.
+
+`APP_VERSION` do Coplan: `b81d213` ja tinha subido para 1.10.3; o segundo
+commit (`641d4e8`) mudou comportamento visivel sem bumpar -> subido para
+**1.10.4** (commit `94d0891`, push). Instalador 1.3.19 -> **1.3.20**
+(`Setup_turbinado.iss`, commit `6b7b6b9`, push).
+
+Build `rebuild_only=coplan_web` sem flag, run `47197386543`: **reprovado**
+em `conferir-modulos` (293 modulos de terceiros perdidos -- mesmo padrao
+do incidente Coplan 1.7.0, bibliotecas que so o Coplan declara nos
+requirements). Redisparado com `completo=true`, run `47198097993`,
+sucesso. `[versao] APP_VERSION=1.3.20`; `ownership.json`: 4073 exclusivo(s),
+2 conflito(s) -- desta vez logados por nome: `vcruntime140.dll` e
+`vcruntime140_1.dll`, presentes (com conteudo levemente diferente) nos 5
+apps; ficam de fora de todo mundo, como desenhado -- terceira build real
+seguida com a mesma contagem (4073/2), reforca que o calculo e' estavel.
+Self-tests Coplan/Elexplan OK; `check_bundle_lock` 21/21; sem
+`--update-only` (completo=true forca modo full, nunca gera parcial).
+
+| Instalador | Coplan | Bytes | SHA-256 |
+|---|---|---|---|
+| 1.3.20 | 1.10.4 | 230.467.274 | `52590e3c14afeb0967b8787e99e88105c6629f78fa84e78a808a1657bef6c3ab` |
+
+**Nao publicado** (nem rede, nem `base-*`) -- so' pedido de build. Fica
+pendente pedido explicito de publicacao. **Nota para o instalador
+parcial**: o Coplan parece ser candidato ruim a build incremental (precisa
+de `completo=true` toda vez por dependencias so' dele) -- ou seja,
+`--update-only` para `coplan_web` especificamente pode nunca ser gerado
+ate essa causa raiz (requirements/libs de terceiros) ser corrigida.
