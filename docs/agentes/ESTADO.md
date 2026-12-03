@@ -1128,3 +1128,35 @@ instalacao numa maquina de teste) antes de confiar nele para decidir
 conteudo divergente num bundle real com os 5 apps; estabilidade do
 `ownership.json` entre duas builds completas do mesmo commit sob
 `completo=true` (build nao-deterministico).
+
+### Primeiro run real do workflow (build completo, sem publicar) — 03/12/2026
+
+Pedido do usuario: "gerar nova build mas sem publicar" ("gerar novo
+instalador", Partes 1+2 do PUBLICAR.md). `pendentes --fetch` so' achou 1
+commit do Cadastro (`55e3713`, concilia demanda/reservas tecnicas) **e**
+avisou que `multi_apps.spec` mudou desde a base (as proprias mudancas desta
+sessao) -> proximo build vira completo. Usuario optou por so' testar o
+pipeline, sem bumpar o Cadastro nem o instalador. Disparado
+`rebuild_only=""` (recompila tudo do `main` atual).
+
+Run `47129512680`, 10min25s, sucesso. Primeira prova real do `ownership.json`
+num bundle de verdade (nao mais o fake de teste manual):
+**`[multi_apps.spec] ownership.json: 4073 arquivo(s) exclusivo(s) entre 5
+app(s); 2 conflito(s) de dest_name com conteudo divergente.`** -- os 2
+conflitos ficaram de fora de todo mundo, como desenhado (nao investigados
+quais arquivos sao, so' confirmado que o mecanismo os separa). Step "Gerar
+instalador de atualizacao parcial" rodou e corretamente **nao** gerou
+`--update-only` (mode=full), so' os `.owned/<chave>.txt` dos 5 apps
+(`[gerar_update_only] files_owned_lists.iss: 5 app(s).`); "Build instalador
+de atualizacao parcial" foi pulado, sem erro. Self-tests Coplan/Elexplan OK;
+`check_bundle_lock` 21/21. Instalador baixado e conferido localmente:
+230.453.456 bytes (tamanho normal, nada inflado/quebrado pela mudanca no
+spec), SHA-256 `90aaf9933d54a684b8e4176da6adce118736820d672b7f468f8cc704827153f8`,
+`VersionInfo` 1.3.18 (sem bump, como pedido).
+
+**Nao publicado** (nem na rede, nem novo `base-*`) -- so' a release rolling
+`latest` do GitHub foi substituida, como qualquer build. Fecha a lacuna
+"nenhum run do workflow real ainda" para a parte do calculo do
+`ownership.json`; a parte do artefato `--update-only` continua sem
+validacao real (precisa de um build INCREMENTAL com exatamente 1 app depois
+desta base).
