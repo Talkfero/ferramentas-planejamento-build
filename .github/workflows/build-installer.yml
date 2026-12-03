@@ -187,6 +187,14 @@ jobs:
           if (-not (Test-Path "${{ env.BUNDLE_BASE_DIR }}\_internal\base_library.zip")) {
             throw "bundle.zip da $tag nao tem _internal\base_library.zip."
           }
+          # Preserva antes da limpeza (step "Limpar o bundle da base" apaga
+          # BUNDLE_BASE_DIR mais adiante). Usado pelo instalador de
+          # atualizacao parcial (ver step "Gerar instalador de atualizacao
+          # parcial"); bases anteriores a esta feature nao tem o arquivo --
+          # tudo bem, esse step pula sozinho.
+          if (Test-Path "${{ env.BUNDLE_BASE_DIR }}\ownership.json") {
+            Copy-Item "${{ env.BUNDLE_BASE_DIR }}\ownership.json" "base_dl\ownership.json" -Force
+          }
           Remove-Item base_dl\bundle.zip -Force
           $n = @(Get-ChildItem "${{ env.BUNDLE_BASE_DIR }}" -Recurse -File -Force).Count
           Write-Host "[bundle base] $tag extraido: $n arquivo(s)"
@@ -219,6 +227,12 @@ jobs:
         env:
           APPS_TO_BUILD: ${{ steps.final_mode.outputs.apps_to_build }}
           APP_VERSION: ${{ steps.suite_version.outputs.value }}
+          # So' usado quando esta build e' completa (SELECTED_APPS is None):
+          # multi_apps.spec grava isto dentro do ownership.json gerado, para
+          # o instalador de atualizacao parcial de uma build INCREMENTAL
+          # futura confirmar que esta usando uma partilha exclusivo/
+          # compartilhado calculada com as MESMAS dependencias instaladas.
+          DEPS_HASH: ${{ steps.final_mode.outputs.deps_hash }}
           # No incremental o pip so' instala os requirements dos apps
           # recompilados; pacote faltando tem de derrubar o build, nao virar
           # aviso no log. Ver o cabecalho de STRICT_COLLECT em multi_apps.spec.
@@ -282,6 +296,49 @@ jobs:
         run: |
           python scripts\check_bundle_lock.py "${{ env.BUNDLE_DIR }}"
 
+      # Traduz ownership.json em .iss/.txt que Setup_turbinado.iss consegue
+      # incluir (scripts/gerar_update_only.py). So' faz sentido comparar
+      # contra uma base PROVADA identica byte a byte -- so' build
+      # incremental garante isso (ver manifest.json/conferir-modulos acima);
+      # build completo so' grava os .owned\<chave>.txt (ownership.json
+      # proprio, fresco) para a PROXIMA build incremental ter de onde partir.
+      # Se faltar ownership.json (base anterior a esta feature) ou o
+      # deps_hash nao bater, o script recusa sem derrubar o workflow -- segue
+      # so' com o instalador completo desta vez.
+      - name: Gerar instalador de atualizacao parcial (opcional)
+        id: update_only
+        shell: pwsh
+        run: |
+          "gerado=false" | Out-File $env:GITHUB_OUTPUT -Append
+          if ("${{ steps.final_mode.outputs.mode }}" -eq "full") {
+            $ownership = "${{ env.BUNDLE_DIR }}\ownership.json"
+          } else {
+            $ownership = "base_dl\ownership.json"
+          }
+          if (-not (Test-Path $ownership)) {
+            Write-Host "[update-only] sem ownership.json ($ownership); pulando (base anterior a esta feature, ou algo falhou ao gera-lo)."
+            exit 0
+          }
+
+          $chaves = @("${{ steps.final_mode.outputs.escolhidos }}" -split ',' | Where-Object { $_ })
+          $updateOnlyArgs = @()
+          if ("${{ steps.final_mode.outputs.mode }}" -eq "incremental" -and $chaves.Count -eq 1) {
+            $updateOnlyArgs = @("--update-only", $chaves[0], "--deps-hash", "${{ steps.final_mode.outputs.deps_hash }}")
+          }
+
+          python .\scripts\gerar_update_only.py --ownership $ownership --out build_gen --src-bundle "${{ env.BUNDLE_DIR }}" @updateOnlyArgs
+          $exit = $LASTEXITCODE
+          if ($updateOnlyArgs.Count -gt 0) {
+            if ($exit -eq 0) {
+              "gerado=true"              | Out-File $env:GITHUB_OUTPUT -Append
+              "chave=$($chaves[0])"      | Out-File $env:GITHUB_OUTPUT -Append
+            } else {
+              Write-Host "[update-only] gerar_update_only.py recusou (ver log acima); seguindo so' com o instalador completo."
+            }
+          } elseif ($exit -ne 0) {
+            throw "gerar_update_only.py falhou so' gerando files_owned_lists.iss (sem --update-only) -- isso nao deveria recusar."
+          }
+
       - name: Install Inno Setup
         shell: pwsh
         run: |
@@ -303,15 +360,32 @@ jobs:
           }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" @args
 
+      - name: Build instalador de atualizacao parcial (opcional)
+        if: steps.update_only.outputs.gerado == 'true'
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAPP_UPDATE_ONLY=${{ steps.update_only.outputs.chave }}" ".\Setup_turbinado.iss"
+
       - name: Package release assets
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path release | Out-Null
-          $installer = Get-ChildItem -Path Output\*.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $installer) { throw "Instalador .exe nao encontrado em Output\" }
+          # Com o instalador de atualizacao parcial, Output\ pode ter DOIS
+          # .exe (o completo "...-Setup-..." e o "...-Update-<chave>-...").
+          # O manifesto/registrar-base.yml so' conhecem o completo.
+          $installer = Get-ChildItem -Path Output\*.exe -ErrorAction SilentlyContinue |
+                       Where-Object { $_.Name -like "*-Setup-*" } | Select-Object -First 1
+          if (-not $installer) { throw "Instalador completo (*-Setup-*.exe) nao encontrado em Output\" }
           Copy-Item $installer.FullName -Destination release\ -Force
           Write-Host "Instalador: $($installer.Name)"
+
+          $updateOnly = Get-ChildItem -Path Output\*.exe -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Name -like "*-Update-*" } | Select-Object -First 1
+          if ($updateOnly) {
+            Copy-Item $updateOnly.FullName -Destination release\ -Force
+            Write-Host "Instalador de atualizacao parcial: $($updateOnly.Name)"
+          }
 
           # Manifesto: o que o registrar-base.yml promove a base depois da
           # publicacao. No incremental ele REPROVA se um .exe reaproveitado
