@@ -27,6 +27,7 @@ Saida:
 """
 
 import glob
+import json
 import os
 import sys
 
@@ -560,6 +561,9 @@ def _cadastro_datas():
 # =====================================================================
 _analyses: list = []
 _exes: list = []
+# Analysis por chave de app -- so' para calcular ownership.json (quais
+# arquivos de _internal sao exclusivos de qual app). Nao afeta _sum()/COLLECT.
+_analyses_by_app: dict = {}
 
 
 # ---------------------------------------------------------------------------
@@ -664,6 +668,7 @@ if _want('launcher'):
         noarchive=False,
     )
     _analyses.append(a)
+    _analyses_by_app['launcher'] = a
     _exes.append(_mk_exe(a, "Ferramentas de Planejamento",
                          os.path.join(LAUNCHER_DIR, "eng.ico")))
 
@@ -698,6 +703,7 @@ if _want('elexplan'):
         cipher=block_cipher,
     )
     _analyses.append(a)
+    _analyses_by_app['elexplan'] = a
     _exes.append(_mk_exe(a, "Elexplan",
                          os.path.join(ELEXPLAN_DIR, "Elexplan.ico")))
 
@@ -711,6 +717,7 @@ if _want('unif'):
         cipher=block_cipher,
     )
     _analyses.append(a)
+    _analyses_by_app['unif'] = a
     _exes.append(_mk_exe(a, "Unificador de arquivos",
                          os.path.join(UNIF_DIR, "Unificador.ico")))
 
@@ -813,6 +820,7 @@ if _want('coplan_web'):
         cipher=block_cipher,
     )
     _analyses.append(a)
+    _analyses_by_app['coplan_web'] = a
     _exes.append(_mk_exe(a, "Coplan Web",
                          os.path.join(COPLAN_FRONTEND_DIR, "assets", "cadastro-de-obras.ico")))
 
@@ -861,6 +869,7 @@ if _want('cadastro'):
         cipher=block_cipher,
     )
     _analyses.append(a)
+    _analyses_by_app['cadastro'] = a
     _exes.append(_mk_exe(a, "Sistema de Cadastro",
                          os.path.join(CADASTRO_DIR, "Sistema_Cadastro.ico")))
 
@@ -892,3 +901,96 @@ coll = COLLECT(
     upx_exclude=[],
     name=DIST_NAME,
 )
+
+
+# =====================================================================
+# ownership.json — quais arquivos de _internal sao exclusivos de cada app
+# (aparecem na Analysis de 1 so' app) vs compartilhados (2+ apps, mesmo
+# conteudo) vs em conflito (2+ apps, dest_name igual, conteudo diferente).
+#
+# So' calculavel numa build COMPLETA (SELECTED_APPS is None): e' a unica
+# resolucao que prova "exclusivo" de verdade -- um build incremental com
+# so' 2 dos 5 apps nao sabe se um arquivo tambem seria usado por um terceiro
+# que nem entrou na Analysis desta vez. Builds incrementais pulam este
+# calculo e reaproveitam o ownership.json da ultima base publicada (ver
+# workflow). `Analysis.zipfiles` fica sempre vazio nesta versao do
+# PyInstaller (zipped eggs nao sao mais suportados) -- so' binaries+datas
+# importam.
+#
+# Consumido pelo instalador de atualizacao parcial (APP_UPDATE_ONLY no
+# Setup_turbinado.iss): ele so' pode instalar/remover arquivos comprovados
+# como exclusivos de 1 app, nunca algo que apareca em outro.
+# =====================================================================
+def _norm_dest(dest):
+    return dest.replace("\\", "/").lower()
+
+
+def _escrever_ownership_json():
+    if SELECTED_APPS is not None:
+        print("[multi_apps.spec] ownership.json: pulado (build nao e' 'all').")
+        return
+
+    # dest normalizado -> {chave_do_app: (src, typecode)}
+    owners: dict = {}
+    for key, analysis in _analyses_by_app.items():
+        vistos_no_app = set()
+        for dest, src, typ in list(analysis.binaries) + list(analysis.datas):
+            d = _norm_dest(dest)
+            if d in vistos_no_app:
+                continue  # mesmo dest repetido na MESMA Analysis: 1a ocorrencia vale
+            vistos_no_app.add(d)
+            owners.setdefault(d, {})[key] = (src, typ)
+
+    exclusivo = {key: [] for key in _analyses_by_app}
+    conflitos = []
+    for dest, por_app in owners.items():
+        if len(por_app) == 1:
+            (unica_chave,) = por_app
+            exclusivo[unica_chave].append(dest)
+        else:
+            srcs = {src for src, _typ in por_app.values()}
+            if len(srcs) > 1:
+                # Mesmo caminho de destino, conteudo de origem diferente entre
+                # apps: nao e' seguro tratar como exclusivo de ninguem, nem
+                # como compartilhado estavel -- fica de fora de tudo, sinalizado.
+                conflitos.append({"dest": dest, "apps": sorted(por_app)})
+            # len(srcs) == 1: compartilhado de verdade (mesmo arquivo pedido
+            # por 2+ apps) -- fica fora de "exclusivo", nunca entra num
+            # instalador de atualizacao parcial.
+
+    for key in exclusivo:
+        exclusivo[key].sort()
+
+    deps_hash = os.environ.get("DEPS_HASH", "").strip()
+    if not deps_hash:
+        print(
+            "[multi_apps.spec] AVISO: DEPS_HASH nao foi passado ao build; "
+            "ownership.json sai sem deps_hash (nenhum instalador de "
+            "atualizacao parcial deve confiar nele sem essa trava)."
+        )
+
+    payload = {
+        "schema": 1,
+        "deps_hash": deps_hash,
+        "gerado_de": sorted(_analyses_by_app),
+        "apps": exclusivo,
+        "conflitos": conflitos,
+    }
+
+    destino_dir = os.path.join("dist", DIST_NAME)
+    os.makedirs(destino_dir, exist_ok=True)
+    destino = os.path.join(destino_dir, "ownership.json")
+    with open(destino, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False, indent=2, sort_keys=True)
+
+    total_exclusivo = sum(len(v) for v in exclusivo.values())
+    print(
+        f"[multi_apps.spec] ownership.json: {total_exclusivo} arquivo(s) "
+        f"exclusivo(s) entre {len(exclusivo)} app(s); "
+        f"{len(conflitos)} conflito(s) de dest_name com conteudo divergente."
+    )
+    for c in conflitos[:10]:
+        print(f"    [multi_apps.spec] conflito: {c['dest']} em {c['apps']}")
+
+
+_escrever_ownership_json()

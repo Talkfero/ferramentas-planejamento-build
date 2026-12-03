@@ -11,6 +11,15 @@
 ;   ISCC /DAPP_ONLY=status      Setup_turbinado.iss
 ;   ISCC /DAPP_ONLY=cadastro    Setup_turbinado.iss   (pywebview)
 ;
+;   ISCC /DAPP_UPDATE_ONLY=coplan_web Setup_turbinado.iss
+;     -> instalador de ATUALIZACAO PARCIAL: so os arquivos exclusivos do
+;        Coplan Web (sem o _internal inteiro). Exige rodar antes
+;        scripts\gerar_update_only.py (gera build_gen\files_update_only.iss
+;        + build_gen\code_update_only.iss a partir do ownership.json da
+;        ultima base publicada) e so funciona sobre uma instalacao completa
+;        ja existente (confere {app}\_internal\base_library.zip no boot do
+;        wizard). Nao passar APP_ONLY junto -- e' derivado automaticamente.
+;
 ; OBS:
 ;   * O Coplan PySide6 legado (Coplan.exe) foi descontinuado; agora so
 ;     existe Coplan Web.exe (pywebview).
@@ -35,8 +44,16 @@
 ;   dist\FerramentasCompartilhadas\<App>.exe      (um ou mais)
 ; ================================================================
 
+#ifndef APP_UPDATE_ONLY
+  #define APP_UPDATE_ONLY ""
+#endif
+
 #ifndef APP_ONLY
-  #define APP_ONLY "all"
+  #if APP_UPDATE_ONLY != ""
+    #define APP_ONLY APP_UPDATE_ONLY
+  #else
+    #define APP_ONLY "all"
+  #endif
 #endif
 
 ; Alias retrocompat: "coplan" antigo (legado PySide6) ja nao existe;
@@ -74,6 +91,14 @@
 #if APP_ONLY == "diag"
   #undef APP_ONLY
   #define APP_ONLY "coplan_web"
+#endif
+
+; IsUpdateOnly usa APP_ONLY (ja' resolvido de alias acima), nao
+; APP_UPDATE_ONLY cru -- assim "coplan"/"capex" etc. caem no nome canonico
+; (coplan_web) que bate com a chave do ownership.json/bundle_manifest.py.
+#define IsUpdateOnly  (APP_UPDATE_ONLY != "")
+#if IsUpdateOnly && (APP_ONLY == "all")
+  #error "APP_UPDATE_ONLY precisa de uma chave unica -- nao funciona com APP_ONLY=all."
 #endif
 
 #define IncludeAll    (APP_ONLY == "all")
@@ -130,8 +155,17 @@
   #define CompCapex     "main"
   #define CompStatus    "main"
   #define CompCadastro  "main"
-  #define OutSuffix     "-" + APP_ONLY
-  #define InstallerDesc AppName + " - " + APP_ONLY
+  #if IsUpdateOnly
+    ; Nome deliberadamente diferente do padrao "-Setup-X.Y.Z": nao deve ser
+    ; confundido com o instalador completo nem reconhecido pela poda
+    ; automatica (scripts/podar_instaladores_antigos.py), que tem politica
+    ; de retencao propria.
+    #define OutSuffix     "-Update-" + APP_ONLY
+    #define InstallerDesc AppName + " - atualizacao de " + APP_ONLY
+  #else
+    #define OutSuffix     "-" + APP_ONLY
+    #define InstallerDesc AppName + " - " + APP_ONLY
+  #endif
 #endif
 
 ; ---------------------------------------------------------------
@@ -171,6 +205,18 @@
   #error "Sistema de Cadastro.exe ausente. Rebuild: build_all_shared.bat cadastro"
 #endif
 
+; Modo APP_UPDATE_ONLY exige os .iss gerados por scripts/gerar_update_only.py
+; a partir do ownership.json da ultima base -- sem eles nao ha como saber
+; com seguranca quais arquivos de _internal sao exclusivos deste app.
+#if IsUpdateOnly
+  #if !FileExists(AddBackslash(SourcePath) + "build_gen\files_update_only.iss")
+    #error "build_gen\files_update_only.iss ausente. Rode scripts\gerar_update_only.py --update-only " + APP_ONLY + " antes de compilar este .iss nesse modo."
+  #endif
+  #if !FileExists(AddBackslash(SourcePath) + "build_gen\code_update_only.iss")
+    #error "build_gen\code_update_only.iss ausente. Rode scripts\gerar_update_only.py --update-only " + APP_ONLY + " antes de compilar este .iss nesse modo."
+  #endif
+#endif
+
 [Setup]
 AppId={{#AppId}}
 AppName={#AppName}
@@ -191,7 +237,11 @@ PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 OutputDir=Output
+#if IsUpdateOnly
+OutputBaseFilename=FerramentasCompartilhadas-Update-{#APP_ONLY}-{#AppVersion}
+#else
 OutputBaseFilename=FerramentasCompartilhadas-Setup{#OutSuffix}-{#AppVersion}
+#endif
 
 Compression=lzma2/max
 SolidCompression=yes
@@ -279,6 +329,8 @@ Name: "runafter";    Description: "Abrir apos concluir"; Flags: unchecked
 
 #if IncludeAll
 Name: "clean_previous";  Description: "Remover instalacao anterior antes de instalar"; GroupDescription: "Limpeza:"; Check: HasPreviousInstall
+#elif IsUpdateOnly
+Name: "clean_previous";  Description: "Remover arquivos antigos deste app que a nova versao nao usa mais (sem tocar no restante da suite)"; GroupDescription: "Limpeza:"; Check: HasPreviousInstall
 #else
 Name: "clean_previous";  Description: "Atualizar runtime e remover somente arquivos antigos do app selecionado"; GroupDescription: "Limpeza:"; Check: HasPreviousInstall
 #endif
@@ -288,8 +340,14 @@ Name: "clean_user_json"; Description: "Tambem remover arquivos .json de configur
 Name: "{app}"; Flags: uninsalwaysuninstall
 
 [InstallDelete]
+#if !IsUpdateOnly
 ; Remove _internal antigo SEMPRE antes do novo (evita orfaos de versoes anteriores).
+; Modo update-only NAO apaga _internal (so' traz os arquivos exclusivos de 1
+; app): o anti-orfao dele e' outro, feito por arquivo, no [Code] (ver
+; RemoveOrphanedAppFiles), comparando a lista antiga ({app}\_internal\.owned\
+; <chave>.txt) com a nova (embutida em build_gen\code_update_only.iss).
 Type: filesandordirs; Name: "{app}\_internal"
+#endif
 ; Remove tambem o log do launcher para nao ficar gigante
 Type: files;          Name: "{app}\logs\*.log"
 Type: files;          Name: "{app}\launcher.log"
@@ -331,7 +389,23 @@ Type: files;          Name: "{group}\Diagnostico de alimentadores.lnk"
 ;   - objects-Debug\*, objects-RelWithDebInfo\*, *.obj: intermediarios de
 ;     build C++ do QML do PySide6 (ex.: QmlAssetDownloader) que ja
 ;     chegavam perto do limite (259 chars) mesmo antes do torch.
+#if !IsUpdateOnly
 Source: "{#SrcBundle}\_internal\*"; DestDir: "{app}\_internal"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "\*.dist-info\licenses\*,\torch\include\*,objects-Debug\*,objects-RelWithDebInfo\*,*.obj"; Components: main
+#else
+; Modo update-only: so os arquivos exclusivos de {#APP_ONLY}, gerados por
+; scripts/gerar_update_only.py a partir do ownership.json (ver validacao
+; mais acima que exige este arquivo existir antes de compilar).
+#include "build_gen\files_update_only.iss"
+#endif
+
+; Listas "o que e meu" por app, para a proxima atualizacao parcial saber o
+; que remover se um arquivo exclusivo sumir de uma versao pra outra. So
+; existe quando a build de origem calculou ownership.json (build completa);
+; ausencia aqui so significa que o anti-orfao comeca a valer a partir da
+; proxima build completa, sem quebrar o instalador atual.
+#if FileExists(AddBackslash(SourcePath) + "build_gen\files_owned_lists.iss")
+#include "build_gen\files_owned_lists.iss"
+#endif
 
 #if WantLauncher
 Source: "{#SrcBundle}\Ferramentas de Planejamento.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: {#CompLauncher}
@@ -440,6 +514,14 @@ Type: dirifempty;     Name: "{app}"
 const
   LogPrefix = 'Setup: ';
   ATTR_DIRECTORY = 16;
+
+#if IsUpdateOnly
+// PreencherListaNova: gerada por scripts/gerar_update_only.py a partir do
+// ownership.json -- popula a lista de arquivos exclusivos de {#APP_ONLY}
+// NESTA versao. Usada por RemoveOrphanedAppFiles para apagar so' o que a
+// versao ANTERIOR tinha e esta NAO tem mais.
+#include "build_gen\code_update_only.iss"
+#endif
 
 // ----------------------------------------------------------------
 // Helpers
@@ -691,7 +773,10 @@ end;
 
 // Modo completo: remove _internal + arquivos soltos para uma instalacao
 // limpa. Modo APP_ONLY: remove _internal + somente o app selecionado,
-// preservando executaveis/configs dos outros apps ja instalados.
+// preservando executaveis/configs dos outros apps ja instalados. Modo
+// update-only: NAO mexe em _internal (so' traz os arquivos exclusivos do
+// app); o anti-orfao dele e' RemoveOrphanedAppFiles, por arquivo, nao por
+// pasta inteira.
 procedure CleanCurrentInstall(const RemoveJson: Boolean);
 var
   AppDir, InternalDir, Full, Ext: string;
@@ -700,6 +785,7 @@ begin
   AppDir := ExpandConstant('{app}');
   if not DirExists(AppDir) then Exit;
 
+#if !IsUpdateOnly
   InternalDir := AppDir + '\_internal';
   if DirExists(InternalDir) then
   begin
@@ -710,8 +796,12 @@ begin
       Log(LogPrefix + 'Falha ao remover _internal');
     end;
   end;
+#endif
 
-#if !IncludeAll
+#if IsUpdateOnly
+  // Nada aqui: o update-only so' sobrescreve o proprio .exe (via [Files],
+  // ignoreversion) e limpa orfaos por arquivo em RemoveOrphanedAppFiles.
+#elif !IncludeAll
   CleanSelectedAppFiles(AppDir, RemoveJson);
 #else
   if FindFirst(AppDir + '\*', FindRec) then
@@ -743,6 +833,56 @@ begin
   end;
 #endif
 end;
+
+#if IsUpdateOnly
+// Anti-orfao do modo update-only: le a lista de arquivos exclusivos de
+// {#APP_ONLY} que a versao ANTERIOR deixou gravada (em
+// {app}\_internal\.owned\<chave>.txt, escrita por uma instalacao completa
+// ou por uma atualizacao parcial anterior) e apaga so' o que ela tinha e a
+// lista NOVA (preenchida por PreencherListaNova, gerada por
+// scripts/gerar_update_only.py e embutida neste instalador) nao tem mais.
+// Nunca toca em nada fora dessa lista antiga -- e' o oposto deliberado do
+// wipe total de _internal que o modo completo faz.
+procedure RemoveOrphanedAppFiles();
+var
+  OwnedFile, InternalDir, Linha, LinhaWin, CaminhoCompleto: string;
+  Antigos, Novos: TStringList;
+  i: Integer;
+begin
+  InternalDir := ExpandConstant('{app}\_internal');
+  OwnedFile := InternalDir + '\.owned\{#APP_ONLY}.txt';
+  if not FileExists(OwnedFile) then
+  begin
+    Log(LogPrefix + 'Sem lista anterior de arquivos de {#APP_ONLY} (' + OwnedFile + '); nada a limpar por orfandade desta vez.');
+    Exit;
+  end;
+
+  Novos := TStringList.Create;
+  Antigos := TStringList.Create;
+  try
+    PreencherListaNova(Novos);
+    Antigos.LoadFromFile(OwnedFile);
+    for i := 0 to Antigos.Count - 1 do
+    begin
+      Linha := Trim(Antigos.Strings[i]);
+      if Linha = '' then Continue;
+      if Novos.IndexOf(Linha) < 0 then
+      begin
+        // StringChange(var S: String; ...): Integer -- muda S por
+        // referencia e devolve a contagem (nao uma string nova).
+        LinhaWin := Linha;
+        StringChange(LinhaWin, '/', '\');
+        CaminhoCompleto := InternalDir + '\' + LinhaWin;
+        DeleteFileIfExists(CaminhoCompleto);
+        Log(LogPrefix + 'Orfao removido ({#APP_ONLY} nao usa mais): ' + CaminhoCompleto);
+      end;
+    end;
+  finally
+    Novos.Free;
+    Antigos.Free;
+  end;
+end;
+#endif
 
 // ----------------------------------------------------------------
 // Verificacao de dependencias de runtime
@@ -841,6 +981,34 @@ end;
 // ----------------------------------------------------------------
 // Eventos do wizard
 // ----------------------------------------------------------------
+#if IsUpdateOnly
+// Modo update-only so' instala os arquivos exclusivos de {#APP_ONLY}: exige
+// uma instalacao completa ja existente (prova: base_library.zip, que so'
+// entra num bundle completo -- nunca num update-only). Sem essa guarda, o
+// instalador "funcionaria" silenciosamente numa maquina zerada e deixaria o
+// app sem a runtime compartilhada (pandas/numpy/pywebview/etc.), abrindo e
+// fechando sem explicar por que.
+//
+// NAO da' pra checar isso em InitializeSetup: {app} ainda nao foi
+// inicializada nesse ponto ("An attempt was made to expand the 'app'
+// constant before it was initialized" -- Inno Setup 6.7.3, confirmado por
+// teste real). A checagem roda em CurStepChanged(ssInstall), antes de
+// qualquer outra coisa, com Abort se faltar a instalacao completa.
+procedure VerificarInstalacaoCompletaOuAbortar();
+begin
+  if not FileExists(ExpandConstant('{app}\_internal\base_library.zip')) then
+  begin
+    MsgBox(
+      'Este instalador atualiza so o {#APP_ONLY}, mas nao encontrei uma ' +
+      'instalacao completa da suite em:' + #13#10 + ExpandConstant('{app}') + #13#10 + #13#10 +
+      'Baixe e rode o instalador COMPLETO primeiro (FerramentasCompartilhadas-Setup-*.exe); ' +
+      'depois esta atualizacao parcial funciona normalmente.',
+      mbCriticalError, MB_OK);
+    Abort;
+  end;
+end;
+#endif
+
 procedure InitializeWizard();
 begin
   if not IsVCRedistInstalled() then
@@ -877,6 +1045,11 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
   begin
+#if IsUpdateOnly
+    // Primeiro de tudo: aborta cedo se nao houver instalacao completa.
+    VerificarInstalacaoCompletaOuAbortar();
+#endif
+
     // Sempre migra do layout antigo (pasta Ferramentas\<App>\) para o novo
     CleanLegacyLayout();
 
@@ -885,6 +1058,13 @@ begin
 
     if WizardIsTaskSelected('clean_user_json') then
       RemoveKnownUserJson();
+
+#if IsUpdateOnly
+    // Sempre roda, independente da task clean_previous: e' seguranca contra
+    // orfao, nao preferencia de limpeza do usuario. Antes do [Files] copiar
+    // a lista nova por cima (ssInstall e' antes da copia dos arquivos).
+    RemoveOrphanedAppFiles();
+#endif
   end;
 end;
 
