@@ -1160,3 +1160,51 @@ spec), SHA-256 `90aaf9933d54a684b8e4176da6adce118736820d672b7f468f8cc704827153f8
 `ownership.json`; a parte do artefato `--update-only` continua sem
 validacao real (precisa de um build INCREMENTAL com exatamente 1 app depois
 desta base).
+
+## Publicacao 1.3.19 — Cadastro 1.5.1 — 03/12/2026
+
+Pedido do usuario: "gerar nova build e publicar". `pendentes --fetch` so
+achou 2 commits do Cadastro (`55e3713` concilia demanda/reservas tecnicas
+por instalacao; `895f8df` exibe a data da baixa mais recente no painel de
+Reserva Tecnica) e confirmou que `multi_apps.spec` mudou desde a base ->
+proximo build vira `full`. `PENDENCIAS.md` do Cadastro registra as duas
+mudancas como validadas so em banco descartavel + Chromium, com "falta
+distribuir... e validar a interface instalada" como proximo passo -- ou
+seja, esta publicacao e' o proprio passo que faltava.
+
+Decisoes do usuario (via pergunta explicita, por serem decisao do usuario
+conforme PUBLICAR.md): incluir o Cadastro nesta publicacao, bump 1.5.0 ->
+1.5.1; subir `min_version` para 1.5.1 (forca todo mundo a atualizar, apesar
+de a mudanca ainda nao ter sido validada na instalacao real).
+
+Bump dos 7 pontos do Cadastro feito a mao (sem npm, pelo fallback da skill
+`bump-versao-app` -- evita repetir o incidente anterior de `npm install`
+upgradando o `node_modules` vendorizado); hashes de `shell.js`/
+`shell.compiled.js` recalculados a partir do blob que o git vai gravar
+(`git show :path`, nao o arquivo em disco, por causa do `core.autocrlf`).
+Commit `4b02f54` no Cadastro, push para `origin/main`. Instalador bump
+1.3.18 -> 1.3.19 (`Setup_turbinado.iss`), commit `d59f5dc`, push.
+
+Build `rebuild_only=cadastro`, run `47186804705`, 7min, sucesso. `[modo]
+full | escolhidos=cadastro | base=base-1.3.18`; `[versao] APP_VERSION=1.3.19`;
+`[multi_apps.spec] ownership.json: 4073 exclusivo(s), 2 conflito(s)` (igual
+ao run anterior, estavel); self-tests Coplan/Elexplan OK; `check_bundle_lock`
+21/21; sem `--update-only` (build full nunca gera parcial, como desenhado).
+
+| Instalador | Cadastro | Bytes | SHA-256 |
+|---|---|---|---|
+| 1.3.19 | 1.5.1 | 230.446.543 | `5c48f174ba75f699112aa4bd62791600c85570f709d5a9a827656147495b4298` |
+
+Publicacao: backup `latest.json.bak-20261203-164734`; JSON trocando so a
+secao `sistemadecadastro` (version/url/sha256/notes/min_version); Coplan e
+Elexplan mantidos intocados, ainda apontando para o `-Setup-1.3.18.exe`
+(regra nova do "Instalador de atualizacao parcial": app que nao mudou nao
+mexe na secao, mesmo build saindo `full`). `check_latest_json.py` exit 0
+antes e depois de publicar. `registrar-base.yml` (run `47189624069`):
+`base-1.3.19` criada. `podar_instaladores_antigos.py`: apagou so a 1.3.16
+(220 MB), manteve 1.3.17/1.3.18/1.3.19.
+
+**Nao validado**: a correcao de reserva tecnica/demanda e a data da baixa
+na interface instalada de verdade (so' testado em banco descartavel +
+Chromium at'e aqui); confirmar no Snowflake e nas duas notas do caso
+original quando alguem atualizar por este caminho.
