@@ -1258,3 +1258,29 @@ parcial**: o Coplan parece ser candidato ruim a build incremental (precisa
 de `completo=true` toda vez por dependencias so' dele) -- ou seja,
 `--update-only` para `coplan_web` especificamente pode nunca ser gerado
 ate essa causa raiz (requirements/libs de terceiros) ser corrigida.
+
+## Publicacao 1.3.20 — Coplan 1.10.4 — 03/12/2026
+
+Pedido do usuario: "publicar", confirmando o instalador 1.3.20 ja gerado
+(ver entrada acima). Decisao do usuario (via pergunta explicita, por ser
+decisao do usuario conforme PUBLICAR.md): subir `min_version` do Coplan
+para 1.10.4 -- forca todo mundo a atualizar, mesmo as mudancas desta build
+(sem obra por ano do Resumo, balanceamento/Interplan) ainda nao tendo sido
+validadas na instalacao real. Antes desta publicacao, a rede tinha Coplan
+1.10.2 com min_version 1.10.0 (ja' nao forcava).
+
+Copia para a rede e SHA-256 confirmados iguais ao local
+(`52590e3c14afeb0967b8787e99e88105c6629f78fa84e78a808a1657bef6c3ab`).
+Backup `latest.json.bak-20261203-180046`; JSON trocando so a secao
+`coplanweb`; Cadastro e Elexplan mantidos intocados (regra do instalador
+de atualizacao parcial: quem nao mudou nesta publicacao nao mexe na
+secao). `check_latest_json.py` exit 0 antes e depois de publicar.
+`registrar-base.yml` (run `47202577176`): `base-1.3.20` criada.
+`podar_instaladores_antigos.py`: apagou so a 1.3.17 (220 MB), manteve
+1.3.18/1.3.19/1.3.20.
+
+**Nao validado**: nenhuma das mudancas do Coplan 1.10.4 (sem obra por ano
+do Resumo, Registrado nao tira carimbo, balanceamento aceitar no estudo,
+clique por rotulo com escala, conexao do Interplan, exportacao.log) foi
+testada na instalacao real ainda -- e agora esta travando quem nao
+atualizar (min_version=1.10.4). Prioridade alta para o proximo uso real.
