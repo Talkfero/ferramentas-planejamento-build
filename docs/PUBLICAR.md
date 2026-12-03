@@ -182,6 +182,22 @@ Nesta ordem, sem pular etapa:
    o run verde e `gh release view base-<versão>`. Sem este passo, a próxima
    versão de um app só não tem de onde tirar os outros apps. Instalador
    parcial (`apps=<um app>`) não vira base: o workflow recusa.
+8. **Podar instaladores antigos da pasta de rede** (decisão do usuário,
+   03/12/2026: fazer sempre, sem perguntar — builds de um app só já estavam
+   lotando a pasta, `WS-share-cheio`):
+
+   ```
+   python scripts/podar_instaladores_antigos.py
+   ```
+
+   Mantém o instalador que o `latest.json` aponta agora + os 2 anteriores
+   (total 3), apaga o resto. Só reconhece o padrão
+   `FerramentasCompartilhadas-Setup-X.Y.Z.exe`; qualquer outro arquivo na
+   pasta (`.zip`, `.7z`, cópias `-anterior-...`) fica de fora, sem decisão
+   automática. Nunca afeta quem está em versão antiga: ninguém baixa pelo
+   nome do arquivo, só pelo `latest.json`, que sempre aponta para o atual.
+   Use `--dry-run` para conferir antes, e `--manter N` para mudar quantos
+   ficam.
 
 ### Por que o validador existe
 

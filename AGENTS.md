@@ -22,9 +22,11 @@ dois gatilhos combinados com o usuário em 22/09/2026 e a diferença entre eles:
 único que toca o servidor. Sem um desses pedidos, não gerar build.
 
 Validar build → copiar instalador → conferir SHA-256 da cópia → backup do
-`latest.json` → publicar JSON → reler JSON da rede e validar. Preservar política
-de `min_version` já decidida; ver referências do índice comum. Build aprovado
-no GitHub não prova que o arquivo foi publicado na rede.
+`latest.json` → publicar JSON → reler JSON da rede e validar → podar
+instaladores antigos (`scripts/podar_instaladores_antigos.py`, automático,
+decisão do usuário de 03/12/2026 — nunca afeta quem está em versão antiga).
+Preservar política de `min_version` já decidida; ver referências do índice
+comum. Build aprovado no GitHub não prova que o arquivo foi publicado na rede.
 
 Validação depende do escopo: para layout, seguir o uso de
 `scripts/validate_layout.py` no workflow; não disparar build para testar Markdown.
