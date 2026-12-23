@@ -1300,5 +1300,8 @@ a suite inteira antes; gerar e testar antes de publicar.
   Iniciar apontando para `%TEMP%\claude\...\teste_update_only\alvo_completo`. Como o `.iss` usa `UsePreviousAppDir=yes`,
   o instalador iria para la'. Instalar com `/DIR="%LOCALAPPDATA%\Programs\Ferramentas de Planejamento"`, que tambem
   corrige o registro.
+- **Instalado nesta maquina em 23/12, 13h17** (autorizado), por cima da 1.3.18, com `/DIR` na pasta certa: codigo 0, os 5
+  executaveis com o hash do manifesto, 67 arquivos de tela iguais ao fonte, registro e atalhos corrigidos. A copia em
+  `%TEMP%` nao foi apagada: o usuario estava com a tela inicial aberta a partir dela.
 - Falta: usuario testar, publicar na rede (Parte 3 do PUBLICAR.md), `registrar-base` e podar. Depois, a conversao do
   banco de obras (`COPLAN-tempo-de-rede-converter-banco` no coplanweb).
