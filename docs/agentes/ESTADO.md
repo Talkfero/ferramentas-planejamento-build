@@ -1284,3 +1284,21 @@ do Resumo, Registrado nao tira carimbo, balanceamento aceitar no estudo,
 clique por rotulo com escala, conexao do Interplan, exportacao.log) foi
 testada na instalacao real ainda -- e agora esta travando quem nao
 atualizar (min_version=1.10.4). Prioridade alta para o proximo uso real.
+
+## Build 1.3.21 (Coplan 2.0.0) — 23/12/2026, gerado e NAO publicado
+
+Pedido do usuario: "vamos subir a versão primeiro", "agora tem que ser 2.0". Escolhas dele: so' o Coplan entra; rodar
+a suite inteira antes; gerar e testar antes de publicar.
+
+- Coplan `edd304f` (`APP_VERSION` 2.0.0; a 1.11.0 nunca teve build). Suite antes do build: 2548 Python e 93 arquivos JS.
+- Run `51365159160` (incremental) reprovado em `conferir-modulos`: o `.exe` do Coplan perderia 293 modulos. Mesmo
+  padrao das anteriores. Run `51365900239` com `completo=true`: verde, 0 modulos perdidos nos 5 apps, bundle igual ao
+  lock, os outros 4 apps nos commits da `base-1.3.20`.
+- `Output/FerramentasCompartilhadas-Setup-1.3.21.exe`, 231.165.261 bytes, SHA-256
+  `3d3683d6f0793e57b552360e779b60a6d244c81f8c2f2b90f3e1e3542eff0adb` (igual ao da release e ao do manifesto).
+- **Nesta maquina**, o teste do instalador parcial de 03/12 deixou o registro de desinstalacao e os atalhos do menu
+  Iniciar apontando para `%TEMP%\claude\...\teste_update_only\alvo_completo`. Como o `.iss` usa `UsePreviousAppDir=yes`,
+  o instalador iria para la'. Instalar com `/DIR="%LOCALAPPDATA%\Programs\Ferramentas de Planejamento"`, que tambem
+  corrige o registro.
+- Falta: usuario testar, publicar na rede (Parte 3 do PUBLICAR.md), `registrar-base` e podar. Depois, a conversao do
+  banco de obras (`COPLAN-tempo-de-rede-converter-banco` no coplanweb).

@@ -53,6 +53,8 @@ de download; local 20 min 32 s com o venv pronto e 44 min recriando o venv.
    efeito externo):
    - só alguns apps: `gh workflow run build-installer.yml --ref main -f apps=all -f rebuild_only=coplan_web`
      (lista separada por vírgula; `-f base=base-X.Y.Z` para fixar outra base);
+   - **so' o Coplan: ja' disparar com `-f completo=true`**. O incremental reprovou em `conferir-modulos` em todas as
+     tentativas registradas ate' 23/12/2026 (ele usa bibliotecas que so' os outros apps declaram);
    - todos: `gh workflow run build-installer.yml --ref main -f apps=all -f rebuild_only=""`.
    - **`completo=true`** recompila todos os apps (cada um no commit da base) e
      é o caminho a usar quando o app escolhido depende de bibliotecas que só
