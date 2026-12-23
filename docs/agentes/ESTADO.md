@@ -1285,7 +1285,7 @@ clique por rotulo com escala, conexao do Interplan, exportacao.log) foi
 testada na instalacao real ainda -- e agora esta travando quem nao
 atualizar (min_version=1.10.4). Prioridade alta para o proximo uso real.
 
-## Build 1.3.21 (Coplan 2.0.0) — 23/12/2026, gerado e NAO publicado
+## Build 1.3.21 (Coplan 2.0.0) — 23/12/2026, publicado no mesmo dia (secao seguinte)
 
 Pedido do usuario: "vamos subir a versão primeiro", "agora tem que ser 2.0". Escolhas dele: so' o Coplan entra; rodar
 a suite inteira antes; gerar e testar antes de publicar.
@@ -1303,5 +1303,18 @@ a suite inteira antes; gerar e testar antes de publicar.
 - **Instalado nesta maquina em 23/12, 13h17** (autorizado), por cima da 1.3.18, com `/DIR` na pasta certa: codigo 0, os 5
   executaveis com o hash do manifesto, 67 arquivos de tela iguais ao fonte, registro e atalhos corrigidos. A copia em
   `%TEMP%` nao foi apagada: o usuario estava com a tela inicial aberta a partir dela.
-- Falta: usuario testar, publicar na rede (Parte 3 do PUBLICAR.md), `registrar-base` e podar. Depois, a conversao do
-  banco de obras (`COPLAN-tempo-de-rede-converter-banco` no coplanweb).
+
+## Publicacao 1.3.21 — Coplan 2.0.0 — 23/12/2026
+
+Pedido do usuario, depois de testar no app instalado: "publica logo esta versão / depois corrigimos isso numa versão
+2.0.1" (o defeito conhecido esta' no fim desta secao).
+
+- Instalador na pasta de rede, SHA-256 da copia igual ao do build. Backup `latest.json.bak-20261223-150003`; so' a secao
+  `coplanweb` mudou (2.0.0, `min_version` 2.0.0). Cadastro 1.5.1 e Elexplan 1.7.0 ficaram como estavam.
+- `check_latest_json.py` verde antes de publicar; publicado as 15:00:08 e relido da rede, byte a byte igual ao validado.
+- `registrar-base.yml`, run `51401173494`: `base-1.3.21` criada. Poda: nada a apagar (1.3.18 a 1.3.21 em uso).
+- A rede esta' lenta (~0,9 MB/s): copiar levou 257 s, e o validador, que rele os tres instaladores, uns 10 min.
+- **Icone fixado na barra de tarefas** desta maquina ainda abria a copia de `%TEMP%` de 03/12, sem a pasta `frontend`:
+  "Codigo de saida: 1". Os atalhos estavam certos; o fixado nao tinha sido conferido.
+- **Defeito conhecido, para a 2.0.1**: a exportacao seguinte abre outro Interplan, porque o `rede.mdb` do usuario muda de
+  data segundos depois de o Interplan oculto abrir. Dentro da mesma exportacao o reaproveitamento funciona.
